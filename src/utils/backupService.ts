@@ -150,6 +150,7 @@ export const backupService = {
         'The selected file is not a valid expense tracker backup.',
         [{ text: 'OK' }]
       );
+      console.log("Not valid Backup",jsonContent)
       return;
     }
 

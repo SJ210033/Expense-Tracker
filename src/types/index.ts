@@ -48,15 +48,25 @@ export type Theme = 'light' | 'dark';
 
 export interface ThemeColors {
   background: string;
+  surface: string;
   card: string;
   text: string;
   textSecondary: string;
+  textTertiary: string;
   border: string;
   primary: string;
+  primaryLight: string;
+  primaryDark: string;
+  secondary: string;
+  accent: string;
   success: string;
+  warning: string;
   danger: string;
+  info: string;
   tabBar: string;
   tabBarInactive: string;
+  overlay: string;
+  shadow: string;
 }
 
 export type RootTabParamList = {

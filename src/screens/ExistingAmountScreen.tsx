@@ -3,9 +3,10 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert } from 'reac
 import { useTheme } from '../context/ThemeContext';
 import { storageService } from '../utils/storage';
 import { Balance } from '../types';
+import { Card, Button, InputField } from '../components/UI';
 
 export default function ExistingAmountScreen() {
-  const { colors } = useTheme();
+  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
   const [balance, setBalance] = useState<Balance>({ cash: 0, bank: 0 });
   const [cashInput, setCashInput] = useState('');
   const [bankInput, setBankInput] = useState('');
@@ -42,77 +43,98 @@ export default function ExistingAmountScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.totalCard, { backgroundColor: colors.primary }]}>
+      {/* Total Balance Card with Gradient-like effect */}
+      <View style={[styles.totalCard, { backgroundColor: colors.primary }, shadows.lg]}>
         <Text style={styles.totalLabel}>Total Balance</Text>
         <Text style={styles.totalAmount}>₹{totalBalance.toFixed(2)}</Text>
+        <View style={[styles.cardGlow, { backgroundColor: colors.primaryLight }]} />
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.balanceRow}>
-          <Text style={[styles.balanceLabel, { color: colors.text }]}>💵 Cash</Text>
-          {isEditing ? (
-            <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-              value={cashInput}
-              onChangeText={setCashInput}
-              keyboardType="numeric"
-              placeholder="0.00"
-              placeholderTextColor={colors.textSecondary}
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-          ) : (
-            <Text style={[styles.balanceAmount, { color: colors.success }]}>
-              ₹{balance.cash.toFixed(2)}
-            </Text>
-          )}
-        </View>
+      {/* Balance Breakdown */}
+      <View style={styles.balanceSection}>
+        <Card variant="elevated" style={styles.balanceCard}>
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceInfo}>
+              <View style={[styles.iconContainer, { backgroundColor: colors.success + '20' }]}>
+                <Text style={styles.balanceIcon}>💵</Text>
+              </View>
+              <View style={styles.balanceDetails}>
+                <Text style={[styles.balanceLabel, { color: colors.text }]}>Cash</Text>
+                <Text style={[styles.balanceSubtext, { color: colors.textSecondary }]}>
+                  Physical money
+                </Text>
+              </View>
+            </View>
+            {isEditing ? (
+              <InputField
+                value={cashInput}
+                onChangeText={setCashInput}
+                keyboardType="numeric"
+                placeholder="0.00"
+                style={styles.editInput}
+                containerStyle={{ marginBottom: 0 }}
+              />
+            ) : (
+              <Text style={[styles.balanceAmount, { color: colors.success }]}>
+                ₹{balance.cash.toFixed(2)}
+              </Text>
+            )}
+          </View>
+        </Card>
+
+        <Card variant="elevated" style={styles.balanceCard}>
+          <View style={styles.balanceRow}>
+            <View style={styles.balanceInfo}>
+              <View style={[styles.iconContainer, { backgroundColor: colors.info + '20' }]}>
+                <Text style={styles.balanceIcon}>🏦</Text>
+              </View>
+              <View style={styles.balanceDetails}>
+                <Text style={[styles.balanceLabel, { color: colors.text }]}>Bank Account</Text>
+                <Text style={[styles.balanceSubtext, { color: colors.textSecondary }]}>
+                  Digital money
+                </Text>
+              </View>
+            </View>
+            {isEditing ? (
+              <InputField
+                value={bankInput}
+                onChangeText={setBankInput}
+                keyboardType="numeric"
+                placeholder="0.00"
+                style={styles.editInput}
+                containerStyle={{ marginBottom: 0 }}
+              />
+            ) : (
+              <Text style={[styles.balanceAmount, { color: colors.info }]}>
+                ₹{balance.bank.toFixed(2)}
+              </Text>
+            )}
+          </View>
+        </Card>
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.balanceRow}>
-          <Text style={[styles.balanceLabel, { color: colors.text }]}>🏦 Bank</Text>
-          {isEditing ? (
-            <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.border }]}
-              value={bankInput}
-              onChangeText={setBankInput}
-              keyboardType="numeric"
-              placeholder="0.00"
-              placeholderTextColor={colors.textSecondary}
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-          ) : (
-            <Text style={[styles.balanceAmount, { color: colors.success }]}>
-              ₹{balance.bank.toFixed(2)}
-            </Text>
-          )}
-        </View>
-      </View>
-
+      {/* Action Buttons */}
       {isEditing ? (
         <View style={styles.buttonRow}>
-          <TouchableOpacity
-            style={[styles.button, styles.cancelButton, { borderColor: colors.border }]}
+          <Button
+            title="Cancel"
+            variant="outline"
             onPress={handleCancel}
-          >
-            <Text style={[styles.buttonText, { color: colors.text }]}>Cancel</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.button, styles.saveButton, { backgroundColor: colors.primary }]}
+            style={{ flex: 1, marginRight: spacing.sm }}
+          />
+          <Button
+            title="Save Changes"
             onPress={handleSave}
-          >
-            <Text style={[styles.buttonText, { color: '#fff' }]}>Save</Text>
-          </TouchableOpacity>
+            style={{ flex: 1, marginLeft: spacing.sm }}
+          />
         </View>
       ) : (
-        <TouchableOpacity
-          style={[styles.editButton, { backgroundColor: colors.primary }]}
+        <Button
+          title="Edit Balance"
+          icon="✏️"
           onPress={() => setIsEditing(true)}
-        >
-          <Text style={styles.editButtonText}>Edit Balance</Text>
-        </TouchableOpacity>
+          style={{ marginTop: spacing.lg }}
+        />
       )}
     </View>
   );
@@ -121,81 +143,89 @@ export default function ExistingAmountScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
+    padding: 20,
   },
   totalCard: {
-    borderRadius: 16,
-    padding: 24,
-    marginBottom: 24,
+    borderRadius: 24,
+    padding: 32,
+    marginBottom: 32,
     alignItems: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  cardGlow: {
+    position: 'absolute',
+    top: -50,
+    right: -50,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    opacity: 0.2,
   },
   totalLabel: {
     color: '#fff',
     fontSize: 16,
     marginBottom: 8,
     opacity: 0.9,
+    fontWeight: '500',
   },
   totalAmount: {
     color: '#fff',
-    fontSize: 36,
-    fontWeight: 'bold',
+    fontSize: 42,
+    fontWeight: '700',
+    letterSpacing: -1,
   },
-  card: {
-    borderRadius: 12,
-    padding: 20,
+  balanceSection: {
+    flex: 1,
+  },
+  balanceCard: {
     marginBottom: 16,
-    borderWidth: 1,
   },
   balanceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  balanceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  balanceIcon: {
+    fontSize: 20,
+  },
+  balanceDetails: {
+    flex: 1,
+  },
   balanceLabel: {
     fontSize: 18,
     fontWeight: '600',
+    marginBottom: 2,
+  },
+  balanceSubtext: {
+    fontSize: 14,
+    fontWeight: '400',
   },
   balanceAmount: {
-    fontSize: 24,
-    fontWeight: 'bold',
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 8,
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: '700',
+    textAlign: 'right',
+    minWidth: 120,
+  },
+  editInput: {
     minWidth: 120,
     textAlign: 'right',
   },
-  editButton: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  editButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
   buttonRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-  },
-  button: {
-    flex: 1,
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    borderWidth: 1,
-  },
-  saveButton: {},
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: 24,
   },
 });

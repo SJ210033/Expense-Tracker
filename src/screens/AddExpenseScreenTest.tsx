@@ -1,44 +1,97 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { storageService } from '../utils/storage';
 import { PaymentType } from '../types';
+import { Card, Button, InputField } from '../components/UI';
+import HapticService from '../utils/haptics';
 
 interface AddExpenseScreenTestProps {
   onClose?: () => void;
+  onExpenseAdded?: () => void;
 }
 
-export default function AddExpenseScreenTest({ onClose }: AddExpenseScreenTestProps) {
-  const { colors } = useTheme();
+const expenseCategories = [
+  { id: 'food', name: 'Food & Dining', icon: '🍔', color: '#FF6B6B' },
+  { id: 'transport', name: 'Transport', icon: '🚗', color: '#4ECDC4' },
+  { id: 'shopping', name: 'Shopping', icon: '🛍️', color: '#45B7D1' },
+  { id: 'entertainment', name: 'Entertainment', icon: '🎬', color: '#96CEB4' },
+  { id: 'bills', name: 'Bills & Utilities', icon: '💡', color: '#FFEAA7' },
+  { id: 'health', name: 'Healthcare', icon: '⚕️', color: '#FD79A8' },
+  { id: 'education', name: 'Education', icon: '📚', color: '#A29BFE' },
+  { id: 'other', name: 'Other', icon: '💰', color: '#6C5CE7' },
+];
+
+export default function AddExpenseScreenTest({ onClose, onExpenseAdded }: AddExpenseScreenTestProps) {
+  const { colors, spacing, shadows } = useTheme();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [paymentType, setPaymentType] = useState<PaymentType>('cash');
+  const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState<{[key: string]: string}>({});
+
+  const validateForm = () => {
+    const newErrors: {[key: string]: string} = {};
+
+    if (!amount) {
+      newErrors.amount = 'Amount is required';
+    } else if (parseFloat(amount) <= 0) {
+      newErrors.amount = 'Amount must be greater than 0';
+    } else if (parseFloat(amount) > 100000) {
+      newErrors.amount = 'Amount seems too high';
+    }
+
+    if (!description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (description.trim().length < 3) {
+      newErrors.description = 'Description must be at least 3 characters';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleAddExpense = async () => {
-    if (!amount || !description) {
-      Alert.alert('Error', 'Please fill in amount and description');
+    if (!validateForm()) {
       return;
     }
 
-    const expense = {
-      id: Date.now().toString(),
-      amount: parseFloat(amount),
-      description,
-      paymentType,
-      date: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-    };
+    setIsLoading(true);
+    try {
+      const expense = {
+        id: Date.now().toString(),
+        amount: parseFloat(amount),
+        description: description.trim(),
+        paymentType,
+        date: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      };
 
-    await storageService.addExpense(expense);
-    Alert.alert('Success', 'Expense added successfully');
-    
-    // Reset form
-    setAmount('');
-    setDescription('');
-    
-    // Close modal if callback provided
-    if (onClose) {
-      onClose();
+      await storageService.addExpense(expense);
+      HapticService.success();
+      
+      // Call the callback to refresh parent screen
+      if (onExpenseAdded) {
+        onExpenseAdded();
+      }
+      
+      Alert.alert('Success', 'Expense added successfully', [
+        { text: 'OK', onPress: () => {
+          // Reset form
+          setAmount('');
+          setDescription('');
+          setErrors({});
+          
+          // Close modal if callback provided
+          if (onClose) {
+            onClose();
+          }
+        }}
+      ]);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add expense. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -48,71 +101,104 @@ export default function AddExpenseScreenTest({ onClose }: AddExpenseScreenTestPr
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.label, { color: colors.text }]}>Amount *</Text>
-        <TextInput
-          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
+      {/* Amount Input */}
+      <Card variant="elevated" style={styles.section}>
+        <InputField
+          label="Amount"
           value={amount}
-          onChangeText={setAmount}
+          onChangeText={(text) => {
+            setAmount(text);
+            if (errors.amount) {
+              setErrors(prev => ({ ...prev, amount: '' }));
+            }
+          }}
           keyboardType="numeric"
           placeholder="0.00"
-          placeholderTextColor={colors.textSecondary}
-          autoCorrect={false}
-          autoCapitalize="none"
+          error={errors.amount}
+          leftIcon={<Text style={{ fontSize: 20, color: colors.primary }}>₹</Text>}
         />
-      </View>
+      </Card>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.label, { color: colors.text }]}>Payment Type *</Text>
+
+
+      {/* Payment Type */}
+      <Card variant="elevated" style={styles.section}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Payment Method</Text>
         <View style={styles.paymentTypeContainer}>
           <TouchableOpacity
             style={[
               styles.paymentTypeButton,
-              paymentType === 'cash' ? { backgroundColor: colors.primary } : {},
-              { borderColor: colors.border }
+              { 
+                backgroundColor: paymentType === 'cash' ? colors.success : colors.surface,
+                borderColor: paymentType === 'cash' ? colors.success : colors.border,
+              }
             ]}
-            onPress={() => setPaymentType('cash')}
+            onPress={() => {
+              HapticService.selection();
+              setPaymentType('cash');
+            }}
           >
-            <Text style={[styles.paymentTypeText, paymentType === 'cash' ? { color: '#fff' } : { color: colors.text }]}>
-              💵 Cash
+            <Text style={styles.paymentIcon}>💵</Text>
+            <Text style={[
+              styles.paymentText,
+              { color: paymentType === 'cash' ? '#ffffff' : colors.text }
+            ]}>
+              Cash
             </Text>
           </TouchableOpacity>
+          
           <TouchableOpacity
             style={[
               styles.paymentTypeButton,
-              paymentType === 'bank' ? { backgroundColor: colors.primary } : {},
-              { borderColor: colors.border }
+              { 
+                backgroundColor: paymentType === 'bank' ? colors.info : colors.surface,
+                borderColor: paymentType === 'bank' ? colors.info : colors.border,
+              }
             ]}
-            onPress={() => setPaymentType('bank')}
+            onPress={() => {
+              HapticService.selection();
+              setPaymentType('bank');
+            }}
           >
-            <Text style={[styles.paymentTypeText, paymentType === 'bank' ? { color: '#fff' } : { color: colors.text }]}>
-              🏦 Bank
+            <Text style={styles.paymentIcon}>🏦</Text>
+            <Text style={[
+              styles.paymentText,
+              { color: paymentType === 'bank' ? '#ffffff' : colors.text }
+            ]}>
+              Bank
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </Card>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.label, { color: colors.text }]}>What is it for? *</Text>
-        <TextInput
-          style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
+      {/* Description */}
+      <Card variant="elevated" style={styles.section}>
+        <InputField
+          label="Description"
           value={description}
-          onChangeText={setDescription}
+          onChangeText={(text) => {
+            setDescription(text);
+            if (errors.description) {
+              setErrors(prev => ({ ...prev, description: '' }));
+            }
+          }}
           placeholder="What did you spend on..."
-          placeholderTextColor={colors.textSecondary}
           multiline={true}
-          numberOfLines={4}
-          autoCorrect={false}
-          autoCapitalize="sentences"
+          numberOfLines={3}
+          error={errors.description}
+          hint="Add details about your expense"
         />
-      </View>
+      </Card>
 
-      <TouchableOpacity
-        style={[styles.addButton, { backgroundColor: colors.primary }]}
+      {/* Add Button */}
+      <Button
+        title="Add Expense"
         onPress={handleAddExpense}
-      >
-        <Text style={styles.addButtonText}>Add Expense</Text>
-      </TouchableOpacity>
+        loading={isLoading}
+        disabled={isLoading}
+        style={{ marginTop: spacing.lg, marginBottom: spacing.xl }}
+        size="lg"
+      />
     </ScrollView>
   );
 }
@@ -122,26 +208,13 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 16,
   },
-  card: {
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 16,
-    borderWidth: 1,
+  section: {
+    marginBottom: 20,
   },
-  label: {
-    fontSize: 16,
+  sectionTitle: {
+    fontSize: 18,
     fontWeight: '600',
-    marginBottom: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
-  textArea: {
-    textAlignVertical: 'top',
-    minHeight: 80,
+    marginBottom: 16,
   },
   paymentTypeContainer: {
     flexDirection: 'row',
@@ -149,24 +222,17 @@ const styles = StyleSheet.create({
   },
   paymentTypeButton: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    alignItems: 'center',
-  },
-  paymentTypeText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  addButton: {
+    padding: 20,
     borderRadius: 12,
-    padding: 16,
+    borderWidth: 1,
     alignItems: 'center',
-    marginTop: 8,
   },
-  addButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
+  paymentIcon: {
+    fontSize: 24,
+    marginBottom: 8,
+  },
+  paymentText: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

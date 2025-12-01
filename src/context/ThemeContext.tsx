@@ -1,11 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Theme, ThemeColors } from '../types';
-import { lightTheme, darkTheme } from '../utils/theme';
+import { lightTheme, darkTheme, spacing, borderRadius, typography, shadows } from '../utils/theme';
 import { storageService } from '../utils/storage';
 
 interface ThemeContextType {
   theme: Theme;
   colors: ThemeColors;
+  spacing: typeof spacing;
+  borderRadius: typeof borderRadius;
+  typography: typeof typography;
+  shadows: typeof shadows;
   toggleTheme: () => void;
 }
 
@@ -33,7 +37,15 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, colors, toggleTheme }}>
+    <ThemeContext.Provider value={{ 
+      theme, 
+      colors, 
+      spacing, 
+      borderRadius, 
+      typography, 
+      shadows, 
+      toggleTheme 
+    }}>
       {children}
     </ThemeContext.Provider>
   );

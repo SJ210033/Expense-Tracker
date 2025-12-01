@@ -1,19 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { Calendar, DateData } from 'react-native-calendars';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { Calendar } from 'react-native-calendars';
 import { useTheme } from '../context/ThemeContext';
 import { storageService } from '../utils/storage';
 import { Expense } from '../types';
+import { Card } from '../components/UI';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface ExpenseTrackScreenTestProps {
   onAddExpense?: () => void;
 }
 
 export default function ExpenseTrackScreenTest({ onAddExpense }: ExpenseTrackScreenTestProps) {
-  const { colors } = useTheme();
+  const { colors, spacing, shadows, typography } = useTheme();
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [markedDates, setMarkedDates] = useState<any>({});
+  const [showAllExpenses, setShowAllExpenses] = useState(false);
 
   useEffect(() => {
     loadExpenses();
@@ -46,103 +49,176 @@ export default function ExpenseTrackScreenTest({ onAddExpense }: ExpenseTrackScr
     }
   }, [selectedDate, expenses, colors.primary]);
 
-  const handleDayPress = (day: DateData) => {
+  const handleDayPress = (day: any) => {
     setSelectedDate(day.dateString);
   };
 
   const filteredExpenses = selectedDate
     ? expenses.filter(exp => exp.date.split('T')[0] === selectedDate)
+        .sort((a, b) => {
+          const dateA = new Date(a.date || a.createdAt).getTime();
+          const dateB = new Date(b.date || b.createdAt).getTime();
+          return dateB - dateA;
+        })
     : expenses;
 
-  const totalExpense = filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+  const displayExpenses = showAllExpenses ? filteredExpenses : filteredExpenses.slice(0, 3);
+  const hasMoreExpenses = filteredExpenses.length > 3;
 
-  const handleDeleteExpense = async (id: string) => {
-    await storageService.deleteExpense(id);
-    await loadExpenses();
+  const handleEditExpense = async (id: string) => {
+    // TODO: Navigate to edit expense screen or show edit modal
+    console.log('Edit expense:', id);
+    // For now, just show an alert
+    Alert.alert('Edit Expense', 'Edit functionality will be implemented soon.');
   };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString();
   };
 
+  const getExpenseIcon = (category?: string) => {
+    switch (category?.toLowerCase()) {
+      case 'food': return '🍔';
+      case 'transport': return '🚗';
+      case 'entertainment': return '🎬';
+      case 'shopping': return '🛍️';
+      case 'bills': return '💡';
+      case 'health': return '⚕️';
+      case 'education': return '📚';
+      default: return '💰';
+    }
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Calendar
-        markedDates={markedDates}
-        onDayPress={handleDayPress}
-        hideExtraDays={true}
-        firstDay={1}
-        showWeekNumbers={false}
-        disableMonthChange={false}
-        hideArrows={false}
-        hideDayNames={false}
-        enableSwipeMonths={true}
-        theme={{
-          calendarBackground: colors.card,
-          textSectionTitleColor: colors.textSecondary,
-          selectedDayBackgroundColor: colors.primary,
-          selectedDayTextColor: '#ffffff',
-          todayTextColor: colors.primary,
-          dayTextColor: colors.text,
-          textDisabledColor: colors.textSecondary,
-          monthTextColor: colors.text,
-          arrowColor: colors.primary,
-          backgroundColor: colors.background,
-          dotColor: colors.primary,
-          selectedDotColor: '#ffffff',
-        }}
-      />
+      {/* Enhanced Calendar */}
+      <Card variant="elevated" style={styles.calendarCard}>
+        <Calendar
+          markedDates={markedDates}
+          onDayPress={handleDayPress}
+          hideExtraDays={true}
+          firstDay={1}
+          showWeekNumbers={false}
+          disableMonthChange={false}
+          hideArrows={false}
+          hideDayNames={false}
+          enableSwipeMonths={true}
+          theme={{
+            calendarBackground: colors.card,
+            textSectionTitleColor: colors.textSecondary,
+            selectedDayBackgroundColor: colors.primary,
+            selectedDayTextColor: '#ffffff',
+            todayTextColor: colors.primary,
+            dayTextColor: colors.text,
+            textDisabledColor: colors.textSecondary,
+            monthTextColor: colors.text,
+            arrowColor: colors.primary,
+            backgroundColor: colors.background,
+            dotColor: colors.primary,
+            selectedDotColor: '#ffffff',
+          }}
+        />
+      </Card>
 
-      <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
-          {selectedDate ? `Expenses on ${selectedDate}` : 'All Expenses'}
+      <View style={styles.expensesHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          Expenses on {new Date(selectedDate).toLocaleDateString()}
         </Text>
-        <Text style={[styles.summaryAmount, { color: colors.danger }]}>
-          -₹{totalExpense.toFixed(2)}
-        </Text>
+        {filteredExpenses.length > 0 && (
+          <Text style={[styles.expenseCount, { color: colors.textSecondary }]}>
+            {filteredExpenses.length} {filteredExpenses.length === 1 ? 'expense' : 'expenses'}
+          </Text>
+        )}
       </View>
 
+      {/* Enhanced Expense List */}
       <ScrollView 
-        style={styles.expenseList}
+        style={styles.expensesList} 
+        contentContainerStyle={styles.expensesContent}
         showsVerticalScrollIndicator={false}
       >
         {filteredExpenses.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              {selectedDate ? 'No expenses on this date' : 'No expenses yet'}
+          <Card style={styles.emptyState}>
+            <Text style={{ fontSize: 48, textAlign: 'center', marginBottom: 16 }}>📊</Text>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>No expenses found</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+              {selectedDate ? 'No expenses on this date' : 'Start tracking your expenses'}
             </Text>
-          </View>
+          </Card>
         ) : (
-          filteredExpenses.map(expense => (
-            <View key={expense.id} style={[styles.expenseItem, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.expenseInfo}>
-                <Text style={[styles.expenseDescription, { color: colors.text }]}>{expense.description}</Text>
-                <Text style={[styles.expensePayment, { color: colors.textSecondary }]}>
-                  {expense.paymentType === 'cash' ? '💵 Cash' : '🏦 Bank'} • {formatDate(expense.date)}
+          <>
+            {displayExpenses.map((expense: any) => (
+              <Card key={expense.id} variant="elevated" style={styles.expenseCard}>
+                <View style={styles.expenseContent}>
+                  <View style={styles.expenseIconContainer}>
+                    <View style={[styles.expenseIcon, { backgroundColor: colors.primary + '20' }]}>
+                      <Text style={styles.expenseIconText}>
+                        {getExpenseIcon(expense.category)}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.expenseDetails}>
+                    <Text style={[styles.expenseTitle, { color: colors.text }]}>
+                      {expense.description}
+                    </Text>
+                    <View style={styles.expenseMetaContainer}>
+                      <View style={[styles.paymentChip, { 
+                        backgroundColor: expense.paymentType === 'cash' ? colors.success + '20' : colors.info + '20' 
+                      }]}>
+                        <Text style={{ 
+                          color: expense.paymentType === 'cash' ? colors.success : colors.info,
+                          fontSize: 12,
+                          fontWeight: '600'
+                        }}>
+                          {expense.paymentType === 'cash' ? '💵 Cash' : '🏦 Bank'}
+                        </Text>
+                      </View>
+                      <Text style={[styles.expenseDate, { color: colors.textSecondary }]}>
+                        {formatDate(expense.date)}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.expenseActions}>
+                    <Text style={[styles.expenseAmount, { color: colors.danger }]}>
+                      -₹{expense.amount.toFixed(2)}
+                    </Text>
+                  <TouchableOpacity
+                    style={[styles.editButton, { backgroundColor: colors.primary + '20' }]}
+                    onPress={() => handleEditExpense(expense.id)}
+                  >
+                    <Text style={{ color: colors.primary, fontSize: 16 }}>✏️</Text>
+                  </TouchableOpacity>
+                  </View>
+                </View>
+              </Card>
+            ))}
+            
+            {hasMoreExpenses && !showAllExpenses && (
+              <TouchableOpacity
+                style={[styles.showAllButton, { backgroundColor: colors.primary + '15' }]}
+                onPress={() => setShowAllExpenses(true)}
+              >
+                <Text style={[styles.showAllText, { color: colors.primary }]}>
+                  Show All {filteredExpenses.length} Expenses
                 </Text>
-              </View>
-              <View style={styles.expenseActions}>
-                <Text style={[styles.expenseAmount, { color: colors.danger }]}>-₹{expense.amount.toFixed(2)}</Text>
-                <TouchableOpacity
-                  style={[styles.deleteButton, { backgroundColor: colors.danger }]}
-                  onPress={() => handleDeleteExpense(expense.id)}
-                >
-                  <Text style={styles.deleteButtonText}>🗑️</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
+              </TouchableOpacity>
+            )}
+            
+            {showAllExpenses && hasMoreExpenses && (
+              <TouchableOpacity
+                style={[styles.showAllButton, { backgroundColor: colors.textSecondary + '15' }]}
+                onPress={() => setShowAllExpenses(false)}
+              >
+                <Text style={[styles.showAllText, { color: colors.textSecondary }]}>
+                  Show Less
+                </Text>
+              </TouchableOpacity>
+            )}
+          </>
         )}
       </ScrollView>
-
-      {onAddExpense && (
-        <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: colors.primary }]}
-          onPress={onAddExpense}
-        >
-          <Text style={styles.addButtonText}>+ Add Expense</Text>
-        </TouchableOpacity>
-      )}
     </View>
   );
 }
@@ -150,87 +226,112 @@ export default function ExpenseTrackScreenTest({ onAddExpense }: ExpenseTrackScr
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
   },
-  summaryCard: {
-    padding: 16,
-    borderRadius: 12,
-    marginVertical: 16,
-    borderWidth: 1,
+  calendarCard: {
+    margin: 16,
+    padding: 0,
+  },
+  expensesHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginHorizontal: 16,
+    marginBottom: 16,
   },
-  summaryLabel: {
-    fontSize: 16,
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  expenseCount: {
+    fontSize: 14,
     fontWeight: '500',
   },
-  summaryAmount: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  expenseList: {
+  expensesList: {
     flex: 1,
+  },
+  expensesContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 120,
   },
   emptyState: {
     padding: 40,
     alignItems: 'center',
   },
-  emptyText: {
-    fontSize: 16,
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 8,
     textAlign: 'center',
   },
-  expenseItem: {
-    flexDirection: 'row',
-    padding: 16,
-    marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
   },
-  expenseInfo: {
+  expenseCard: {
+    marginBottom: 12,
+  },
+  expenseContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  expenseIconContainer: {
+    marginRight: 16,
+  },
+  expenseIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  expenseIconText: {
+    fontSize: 20,
+  },
+  expenseDetails: {
     flex: 1,
   },
-  expenseDescription: {
+  expenseTitle: {
     fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 4,
+    fontWeight: '600',
+    marginBottom: 8,
   },
-  expensePayment: {
+  expenseMetaContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  paymentChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginRight: 12,
+  },
+  expenseDate: {
     fontSize: 12,
   },
   expenseActions: {
     alignItems: 'flex-end',
   },
   expenseAmount: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 18,
+    fontWeight: '700',
     marginBottom: 8,
   },
-  deleteButton: {
-    borderRadius: 6,
-    padding: 4,
-    minWidth: 32,
+  editButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  deleteButtonText: {
-    color: '#fff',
-    fontSize: 12,
-  },
-  addButton: {
-    position: 'absolute',
-    bottom: 20,
-    right: 20,
-    borderRadius: 50,
+  showAllButton: {
+    marginTop: 16,
     padding: 16,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    borderRadius: 12,
+    alignItems: 'center',
   },
-  addButtonText: {
-    color: '#fff',
+  showAllText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '600',
   },
 });

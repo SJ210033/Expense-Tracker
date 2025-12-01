@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
+import { FloatingActionButton } from '../components/UI';
+import HapticService from '../utils/haptics';
 import ExistingAmountScreen from './ExistingAmountScreen';
 import ExpenseTrackScreenTest from './ExpenseTrackScreenTest';
 import SettingsScreen from './SettingsScreen';
@@ -12,7 +15,7 @@ import LentReceiveScreen from './LentReceiveScreen';
 import ReportScreen from './ReportScreen';
 
 export default function HomeScreen() {
-  const { colors } = useTheme();
+  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
   const [activeTab, setActiveTab] = useState(0);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showLendMoney, setShowLendMoney] = useState(false);
@@ -20,6 +23,7 @@ export default function HomeScreen() {
   const [showLentReceive, setShowLentReceive] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [expenseRefreshKey, setExpenseRefreshKey] = useState(0);
 
   const handleLendSuccess = () => {
     setRefreshKey(prev => prev + 1);
@@ -34,7 +38,7 @@ export default function HomeScreen() {
       case 0:
         return <ExistingAmountScreen />;
       case 1:
-        return <ExpenseTrackScreenTest onAddExpense={() => setShowAddExpense(true)} />;
+        return <ExpenseTrackScreenTest key={expenseRefreshKey} onAddExpense={() => setShowAddExpense(true)} />;
       case 2:
         return <LendRecordsScreen key={refreshKey} />;
       case 3:
@@ -44,24 +48,85 @@ export default function HomeScreen() {
     }
   };
 
+  const getTabTitle = () => {
+    switch (activeTab) {
+      case 0: return 'Balance Overview';
+      case 1: return 'Expense Tracker';
+      case 2: return 'Lending Records';
+      case 3: return 'Settings';
+      default: return 'Balance Overview';
+    }
+  };
+
+  const renderFloatingActions = () => {
+    if (activeTab === 1) {
+      return (
+        <FloatingActionButton
+          onPress={() => setShowAddExpense(true)}
+          icon={<Text style={{ fontSize: 24, color: '#FFFFFF' }}>+</Text>}
+          backgroundColor={colors.success}
+          bottom={120}
+        />
+      );
+    }
+
+    if (activeTab === 2) {
+      return (
+        <>
+          <FloatingActionButton
+            onPress={() => setShowLendMoney(true)}
+            icon={<Text style={{ fontSize: 20, color: '#FFFFFF' }}>🤝</Text>}
+            bottom={190}
+            backgroundColor={colors.primary}
+          />
+          <FloatingActionButton
+            onPress={() => setShowLentReceive(true)}
+            icon={<Text style={{ fontSize: 20, color: '#FFFFFF' }}>💰</Text>}
+            bottom={120}
+            backgroundColor={colors.success}
+          />
+        </>
+      );
+    }
+
+    if (activeTab === 0) {
+      return (
+        <FloatingActionButton
+          onPress={() => setShowReceiveMoney(true)}
+          icon={<Text style={{ fontSize: 20, color: '#FFFFFF' }}>📈</Text>}
+          backgroundColor={colors.success}
+          bottom={120}
+        />
+      );
+    }
+
+    return null;
+  };
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <TouchableOpacity onPress={() => setShowLendMoney(true)}>
-          <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Lend</Text>
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: '#fff' }]}>
-          {activeTab === 0 ? 'Balance' : activeTab === 1 ? 'Expenses' : activeTab === 2 ? 'Lent Money' : 'Settings'}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity onPress={() => setShowLentReceive(true)}>
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Lent Back</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowReceiveMoney(true)}>
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Receive</Text>
-          </TouchableOpacity>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar 
+        backgroundColor={colors.background} 
+        barStyle={colors.text === '#FFFFFF' ? 'light-content' : 'dark-content'} 
+      />
+      
+      {/* Modern Header */}
+      <View style={[styles.header, { backgroundColor: colors.background, paddingTop: 50 }]}>
+        <View>
+          <Text style={[styles.greeting, { color: colors.textSecondary }]}>
+            Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 18 ? 'Afternoon' : 'Evening'}
+          </Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>
+            {getTabTitle()}
+          </Text>
         </View>
+        
+        <TouchableOpacity
+          onPress={() => setShowReport(true)}
+          style={[styles.reportButton, { backgroundColor: colors.surface }, shadows.sm]}
+        >
+          <Text style={{ fontSize: 18 }}>📊</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Screen Content */}
@@ -69,159 +134,146 @@ export default function HomeScreen() {
         {renderActiveScreen()}
       </View>
 
-      {/* Custom Tab Bar */}
-      <View style={[styles.tabBar, { backgroundColor: colors.tabBar, borderTopColor: colors.border }]}>
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 0 ? { backgroundColor: colors.primary + '20' } : {}]}
-          onPress={() => setActiveTab(0)}
-        >
-          <Text style={[styles.tabIcon, { color: activeTab === 0 ? colors.primary : colors.tabBarInactive }]}>
-            💰
-          </Text>
-          <Text style={[styles.tabLabel, { color: activeTab === 0 ? colors.primary : colors.tabBarInactive }]}>
-            Balance
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 1 ? { backgroundColor: colors.primary + '20' } : {}]}
-          onPress={() => setActiveTab(1)}
-        >
-          <Text style={[styles.tabIcon, { color: activeTab === 1 ? colors.primary : colors.tabBarInactive }]}>
-            📊
-          </Text>
-          <Text style={[styles.tabLabel, { color: activeTab === 1 ? colors.primary : colors.tabBarInactive }]}>
-            Expenses
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 2 ? { backgroundColor: colors.primary + '20' } : {}]}
-          onPress={() => setActiveTab(2)}
-        >
-          <Text style={[styles.tabIcon, { color: activeTab === 2 ? colors.primary : colors.tabBarInactive }]}>
-            🤝
-          </Text>
-          <Text style={[styles.tabLabel, { color: activeTab === 2 ? colors.primary : colors.tabBarInactive }]}>
-            Lent
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => setShowReport(true)}
-        >
-          <Text style={[styles.tabIcon, { color: colors.tabBarInactive }]}>
-            📈
-          </Text>
-          <Text style={[styles.tabLabel, { color: colors.tabBarInactive }]}>
-            Report
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tabItem, activeTab === 3 ? { backgroundColor: colors.primary + '20' } : {}]}
-          onPress={() => setActiveTab(3)}
-        >
-          <Text style={[styles.tabIcon, { color: activeTab === 3 ? colors.primary : colors.tabBarInactive }]}>
-            ⚙️
-          </Text>
-          <Text style={[styles.tabLabel, { color: activeTab === 3 ? colors.primary : colors.tabBarInactive }]}>
-            Settings
-          </Text>
-        </TouchableOpacity>
+      {/* Modern Tab Bar */}
+      <View style={[styles.tabBar, { backgroundColor: colors.surface }, shadows.lg]}>
+        {[
+          { icon: '💰', label: 'Balance', index: 0 },
+          { icon: '📊', label: 'Expenses', index: 1 },
+          { icon: '🤝', label: 'Lending', index: 2 },
+          { icon: '⚙️', label: 'Settings', index: 3 },
+        ].map((tab) => (
+          <TouchableOpacity
+            key={tab.index}
+            style={[
+              styles.tabItem,
+              activeTab === tab.index && { 
+                backgroundColor: colors.primary + '15',
+              }
+            ]}
+            onPress={() => {
+              HapticService.selection();
+              setActiveTab(tab.index);
+            }}
+          >
+            <View style={[
+              styles.tabIconContainer,
+              activeTab === tab.index && { 
+                backgroundColor: colors.primary,
+                transform: [{ scale: 1.1 }]
+              }
+            ]}>
+              <Text style={[
+                styles.tabIcon,
+                { color: activeTab === tab.index ? '#FFFFFF' : colors.textSecondary }
+              ]}>
+                {tab.icon}
+              </Text>
+            </View>
+            <Text style={[
+              styles.tabLabel,
+              { color: activeTab === tab.index ? colors.primary : colors.textSecondary }
+            ]}>
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
-      {/* Add Expense Modal */}
+      {/* Floating Actions */}
+      {renderFloatingActions()}
+
+      {/* Enhanced Modals */}
       <Modal
         visible={showAddExpense}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <View style={{ flex: 1 }}>
-          <View style={[styles.header, { backgroundColor: colors.primary }]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface }, shadows.sm]}>
             <TouchableOpacity onPress={() => setShowAddExpense(false)}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Cancel</Text>
+              <Text style={[styles.modalHeaderButton, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Add Expense</Text>
+            <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Add Expense</Text>
             <View style={{ width: 60 }} />
           </View>
-          <AddExpenseScreenTest onClose={() => setShowAddExpense(false)} />
-        </View>
+          <AddExpenseScreenTest 
+            onClose={() => setShowAddExpense(false)} 
+            onExpenseAdded={() => {
+              // Force refresh of the expense screen by changing key
+              setExpenseRefreshKey(prev => prev + 1);
+            }}
+          />
+        </SafeAreaView>
       </Modal>
 
-      {/* Lend Money Modal */}
       <Modal
         visible={showLendMoney}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <View style={{ flex: 1 }}>
-          <View style={[styles.header, { backgroundColor: colors.primary }]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface }, shadows.sm]}>
             <TouchableOpacity onPress={() => setShowLendMoney(false)}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Cancel</Text>
+              <Text style={[styles.modalHeaderButton, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Lend Money</Text>
+            <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Lend Money</Text>
             <View style={{ width: 60 }} />
           </View>
           <LendMoneyScreen onClose={() => setShowLendMoney(false)} onLendSuccess={handleLendSuccess} />
-        </View>
+        </SafeAreaView>
       </Modal>
 
-      {/* Receive Money Modal */}
       <Modal
         visible={showReceiveMoney}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <View style={{ flex: 1 }}>
-          <View style={[styles.header, { backgroundColor: colors.success }]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface }, shadows.sm]}>
             <TouchableOpacity onPress={() => setShowReceiveMoney(false)}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Cancel</Text>
+              <Text style={[styles.modalHeaderButton, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Receive Money</Text>
+            <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Receive Money</Text>
             <View style={{ width: 60 }} />
           </View>
           <ReceiveMoneyScreen onClose={() => setShowReceiveMoney(false)} onReceiveSuccess={handleReceiveSuccess} />
-        </View>
+        </SafeAreaView>
       </Modal>
 
-      {/* Lent Receive Modal */}
       <Modal
         visible={showLentReceive}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <View style={{ flex: 1 }}>
-          <View style={[styles.header, { backgroundColor: colors.success }]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface }, shadows.sm]}>
             <TouchableOpacity onPress={() => setShowLentReceive(false)}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Cancel</Text>
+              <Text style={[styles.modalHeaderButton, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Lent Money Return</Text>
+            <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Money Returned</Text>
             <View style={{ width: 60 }} />
           </View>
           <LentReceiveScreen onClose={() => setShowLentReceive(false)} onReceiveSuccess={handleReceiveSuccess} />
-        </View>
+        </SafeAreaView>
       </Modal>
 
-      {/* Report Modal */}
       <Modal
         visible={showReport}
         animationType="slide"
         presentationStyle="pageSheet"
       >
-        <View style={{ flex: 1 }}>
-          <View style={[styles.header, { backgroundColor: colors.primary }]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.modalHeader, { backgroundColor: colors.surface }, shadows.sm]}>
             <TouchableOpacity onPress={() => setShowReport(false)}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Close</Text>
+              <Text style={[styles.modalHeaderButton, { color: colors.textSecondary }]}>Close</Text>
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: '#fff' }]}>Financial Report</Text>
+            <Text style={[styles.modalHeaderTitle, { color: colors.text }]}>Financial Report</Text>
             <View style={{ width: 60 }} />
           </View>
           <ReportScreen onClose={() => setShowReport(false)} />
-        </View>
+        </SafeAreaView>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -230,38 +282,73 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingTop: 50,
-    paddingBottom: 20,
     paddingHorizontal: 20,
-    alignItems: 'center',
+    paddingVertical: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  greeting: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 4,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  reportButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,
   },
   tabBar: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    paddingVertical: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    paddingBottom: 20,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 16,
     marginHorizontal: 4,
   },
-  tabIcon: {
-    fontSize: 20,
+  tabIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 4,
+  },
+  tabIcon: {
+    fontSize: 18,
   },
   tabLabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  modalHeader: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalHeaderButton: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
   },
 });
